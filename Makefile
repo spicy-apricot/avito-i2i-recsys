@@ -1,7 +1,7 @@
 PYTHON ?= python3.11
 ARCHIVE ?= $(HOME)/Downloads/public_dataset.zip
 
-.PHONY: setup baseline evaluate
+.PHONY: setup baseline evaluate compare views
 setup: .venv/bin/python
 	.venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
 	.venv/bin/python scripts/prepare.py "$(ARCHIVE)"
@@ -14,3 +14,9 @@ baseline:
 
 evaluate:
 	.venv/bin/python -m recsys.evaluate
+
+compare:
+	.venv/bin/python -m recsys.evaluate --compare
+
+views:
+	.venv/bin/python -m recsys --views
