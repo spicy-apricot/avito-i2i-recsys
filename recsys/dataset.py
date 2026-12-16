@@ -5,6 +5,8 @@ from pathlib import Path
 
 import duckdb
 
+from .holdout import build_holdout
+
 
 @dataclass(frozen=True)
 class Request:
@@ -17,12 +19,16 @@ class Request:
 
 
 class Dataset:
-    def __init__(self, db: duckdb.DuckDBPyConnection, directory: Path):
+    def __init__(self, db: duckdb.DuckDBPyConnection, directory: Path, *, cutoff_us: int = 0):
         self.db = db
-        for name in ("catalog", "requests", "requests_extra"):
-            db.read_parquet(str(directory / f"{name}.parquet")).create_view(name)
+        self.cutoff_us = cutoff_us
         history = db.read_parquet(str(directory / "history.parquet"))
-        history.filter("event_time_offset_us < 0").create_view("history")
+        history.filter(f"event_time_offset_us < {cutoff_us}").create_view("history")
+        if cutoff_us == 0:
+            for name in ("catalog", "requests", "requests_extra"):
+                db.read_parquet(str(directory / f"{name}.parquet")).create_view(name)
+        else:
+            build_holdout(db, cutoff_us)
 
         # В каталоге 18,7 млн объявлений. В массиве один ID занимает 4 байта.
         self.group_items = {}
