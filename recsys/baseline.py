@@ -1,16 +1,17 @@
 from collections import defaultdict
 from itertools import chain
 
-from .policy import Policy, TOP_K
+from .policy import CANDIDATE_LIMIT, Policy
 
 
 class FavoritesThenPopular(Policy):
     def prepare(self, dataset):
         self.favorites = defaultdict(dict)
         for user, item, last_time in dataset.rows("""
-            SELECT user_id, item_id, max(event_time_offset_us)
+            SELECT user_id, item_id, max(event_time_offset_us) AS last_time
             FROM history SEMI JOIN requests_extra USING (user_id)
             WHERE event_type = 'favorite' GROUP BY user_id, item_id
+            ORDER BY user_id, last_time DESC, item_id
         """):
             self.favorites[user][item] = last_time
 
@@ -34,12 +35,12 @@ class FavoritesThenPopular(Policy):
             )
             SELECT microcat_id, region_id, list(item_id ORDER BY position)
             FROM ordered WHERE position <= ? GROUP BY microcat_id, region_id
-        """, [-week_us, TOP_K + 1 + max_contacts]):
+        """, [dataset.cutoff_us - week_us, CANDIDATE_LIMIT + 1 + max_contacts]):
             self.popular[microcat, region] = items
 
     def generate_candidates(self, request):
         favorites = self.favorites.get(request.user_id, {})
-        count = TOP_K + 1 + len(request.contacted)
+        count = CANDIDATE_LIMIT + 1 + len(request.contacted)
         return chain(favorites, self.popular[request.group][:count])
 
     def rank(self, request, candidates):

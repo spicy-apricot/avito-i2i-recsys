@@ -22,8 +22,8 @@ def write_answers(dataset, policy, output_dir):
         for writer in (primary, extra):
             writer.writerow(("request_id", "item_ids"))
         for request, in_primary in dataset.requests():
-            items = policy.recommend(request, dataset)
-            row = (request.request_id, " ".join(map(str, items)))
+            prediction = policy.predict(request, dataset)
+            row = (request.request_id, " ".join(map(str, prediction.items)))
             extra.writerow(row)
             if in_primary:
                 primary.writerow(row)
