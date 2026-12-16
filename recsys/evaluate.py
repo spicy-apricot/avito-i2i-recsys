@@ -1,3 +1,4 @@
+import argparse
 import json
 import math
 from pathlib import Path
@@ -9,6 +10,7 @@ from .baseline import FavoritesThenPopular
 from .dataset import Dataset
 from .holdout import DAY_US, load_targets
 from .policy import TOP_K
+from .recent_views import FavoritesViewsPopular
 
 
 DISCOUNTS = [1 / math.log2(rank + 1) for rank in range(1, TOP_K + 1)]
@@ -47,6 +49,9 @@ class Evaluator:
 
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--compare", action="store_true", help="Сравнить бейзлайн с недавними просмотрами")
+    args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     work = root / "work"
     work.mkdir(exist_ok=True)
@@ -55,7 +60,13 @@ def main():
     ) as db:
         dataset = Dataset(db, root / "data", cutoff_us=-DAY_US)
         targets = load_targets(dataset, root / "data")
-        report = Evaluator(dataset, targets).evaluate(FavoritesThenPopular())
+        evaluator = Evaluator(dataset, targets)
+        report = evaluator.evaluate(FavoritesThenPopular())
+        if args.compare:
+            report = {
+                "favorites_popular": report,
+                "favorites_views_popular": evaluator.evaluate(FavoritesViewsPopular()),
+            }
     print(json.dumps(report, indent=2))
 
 

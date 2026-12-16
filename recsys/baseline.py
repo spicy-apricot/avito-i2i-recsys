@@ -4,6 +4,9 @@ from itertools import chain
 from .policy import CANDIDATE_LIMIT, Policy
 
 
+WEEK_US = 7 * 24 * 60 * 60 * 1_000_000
+
+
 class FavoritesThenPopular(Policy):
     def prepare(self, dataset):
         self.favorites = defaultdict(dict)
@@ -18,7 +21,6 @@ class FavoritesThenPopular(Policy):
         # Запас на опору и все прежние контакты самого активного покупателя.
         max_contacts = max(map(len, dataset.contacts.values()), default=0)
         self.popular = {}
-        week_us = 7 * 24 * 60 * 60 * 1_000_000
         for microcat, region, items in dataset.rows("""
             WITH messages AS (
                 SELECT item_id, count(DISTINCT user_id) AS buyers FROM history
@@ -35,22 +37,24 @@ class FavoritesThenPopular(Policy):
             )
             SELECT microcat_id, region_id, list(item_id ORDER BY position)
             FROM ordered WHERE position <= ? GROUP BY microcat_id, region_id
-        """, [dataset.cutoff_us - week_us, CANDIDATE_LIMIT + 1 + max_contacts]):
+        """, [dataset.cutoff_us - WEEK_US, CANDIDATE_LIMIT + 1 + max_contacts]):
             self.popular[microcat, region] = items
 
+    def personal_candidates(self, request):
+        return self.favorites.get(request.user_id, {})
+
     def generate_candidates(self, request):
-        favorites = self.favorites.get(request.user_id, {})
         count = CANDIDATE_LIMIT + 1 + len(request.contacted)
-        return chain(favorites, self.popular[request.group][:count])
+        return chain(self.personal_candidates(request), self.popular[request.group][:count])
 
     def rank(self, request, candidates):
         favorites = self.favorites.get(request.user_id, {})
         saved = []
-        popular = []
+        others = []
         for item in candidates:
             if item in favorites:
                 saved.append(item)
             else:
-                popular.append(item)  # Уже упорядочены по популярности группы.
+                others.append(item)  # Сохраняем порядок, заданный при отборе.
         saved.sort(key=lambda item: (-favorites[item], item))
-        return saved + popular
+        return saved + others
