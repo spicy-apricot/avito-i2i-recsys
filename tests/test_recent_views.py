@@ -24,7 +24,7 @@ class RecentViewsTest(unittest.TestCase):
             """, [cutoff - 8 * DAY_US])
             # Смещения в этом списке заданы относительно среза.
             events = [
-                (10, 1, "view", -1, 1, 1),  # опора
+                (10, 1, "view", 0, 1, 1),  # при равенстве с 14 опорой становится 1
                 (10, 11, "favorite", -100, 1, 1),
                 (10, 11, "view", -2, 1, 1),
                 (10, 12, "view", -90, 1, 1),
@@ -33,7 +33,8 @@ class RecentViewsTest(unittest.TestCase):
                 (10, 3, "view", -4, 1, 1),
                 (10, 9, "view", -7 * DAY_US, 1, 1),
                 (10, 8, "view", -7 * DAY_US - 1, 1, 1),
-                (10, 14, "view", 0, 1, 1),  # уже в отложенных сутках
+                (10, 14, "view", 0, 1, 1),  # просмотр ровно на срезе уже доступен
+                (10, 8, "view", 1, 1, 1),   # этот просмотр ещё недоступен
                 (20, 13, "view", -2, 1, 1),
                 (20, 7, "first_text_message", -2, 1, 1),  # первый по популярности
                 (10, 6, "first_text_message", -50, 1, 1),
@@ -52,6 +53,6 @@ class RecentViewsTest(unittest.TestCase):
             request = next(r for r, _ in dataset.requests() if r.anchor_item_id == 1)
             result = policy.predict(request, dataset)
 
-            expected = [11, 10, 12, 3, 9, 7, 2, 4, 5, 8, 13, 14]
+            expected = [11, 14, 10, 12, 3, 7, 2, 4, 5, 8, 9, 13]
             self.assertEqual(result.candidates, expected)
             self.assertEqual(result.items, expected[:10])

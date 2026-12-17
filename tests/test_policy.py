@@ -48,7 +48,7 @@ class PolicyTest(unittest.TestCase):
 
             dataset = Dataset(db, path)
             write_answers(dataset, FavoritesThenPopular(), path)
-            primary = "request_id,item_ids\na,12 2 3 7 6 4\n"
+            primary = "request_id,item_ids\na,12 2 6 7 4\n"
             self.assertEqual((path / "answer.csv").read_text(), primary)
             self.assertEqual((path / "answer_extra.csv").read_text(), primary + "b,\n")
 

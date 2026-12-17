@@ -1,15 +1,13 @@
 import argparse
 from pathlib import Path
-from tempfile import TemporaryDirectory
 from time import perf_counter
 
 import duckdb
 
-from .holdout import DAY_US, build_catalog
+from .snapshot import snapshot_database
 
 
 MAX_NEIGHBORS = 50
-HOUR_US = DAY_US // 24
 ANCHORS_PER_BATCH = 10_000
 
 
@@ -74,29 +72,11 @@ def _build_edges(db, anchors):
 
 def build_graph(data_dir: Path, output: Path, *, cutoff_hour: int = 0, anchors=None):
     """Собрать один граф. Опоры — ID, Parquet с anchor_item_id или весь каталог."""
-    if cutoff_hour > 0:
-        raise ValueError("Час среза должен быть не позже момента сбора данных (0)")
-    output.parent.mkdir(parents=True, exist_ok=True)
-    with TemporaryDirectory(dir=output.parent) as tmp:
-        new_graph = Path(tmp) / "graph.duckdb"
-        with duckdb.connect(str(new_graph), config={
-            "threads": 4, "memory_limit": "2GB", "preserve_insertion_order": False,
-        }) as db:
-            events = db.read_parquet(str(data_dir / "history.parquet"))
-            events.filter(f"event_time_offset_us <= {cutoff_hour * HOUR_US}").create_view("history")
-            if cutoff_hour == 0:
-                db.read_parquet(str(data_dir / "catalog.parquet")).create_view("catalog")
-            else:
-                build_catalog(db)
-            _build_edges(db, anchors)
-            db.execute("CREATE TABLE snapshot AS SELECT ?::BIGINT AS cutoff_us", [cutoff_hour * HOUR_US])
-            # В итоговом файле остаются только индекс и час среза.
-            db.execute("DROP VIEW history")
-            if cutoff_hour == 0:
-                db.execute("DROP VIEW catalog")
-            if isinstance(anchors, Path):
-                db.execute("DROP VIEW anchors")
-        new_graph.replace(output)
+    with snapshot_database(data_dir, output, cutoff_hour) as (db, cutoff_us):
+        _build_edges(db, anchors)
+        db.execute("CREATE TABLE snapshot AS SELECT ?::BIGINT AS cutoff_us", [cutoff_us])
+        if isinstance(anchors, Path):
+            db.execute("DROP VIEW anchors")
 
 
 def neighbors(db, anchor_item_id, viewed_items=()):

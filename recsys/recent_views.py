@@ -10,7 +10,7 @@ class FavoritesViewsPopular(FavoritesThenPopular):
         self.views = defaultdict(list)
         for user, item in dataset.rows("""
             SELECT user_id, item_id FROM history SEMI JOIN requests_extra USING (user_id)
-            WHERE event_type = 'view' AND event_time_offset_us >= ?
+            WHERE event_type = 'view' AND event_time_offset_us > ?
             GROUP BY user_id, item_id
             ORDER BY user_id, max(event_time_offset_us) DESC, item_id
         """, [dataset.cutoff_us - WEEK_US]):

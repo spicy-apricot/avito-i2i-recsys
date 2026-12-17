@@ -24,7 +24,7 @@ class FavoritesThenPopular(Policy):
         for microcat, region, items in dataset.rows("""
             WITH messages AS (
                 SELECT item_id, count(DISTINCT user_id) AS buyers FROM history
-                WHERE event_type = 'first_text_message' AND event_time_offset_us >= ?
+                WHERE event_type = 'first_text_message' AND event_time_offset_us > ?
                 GROUP BY item_id
             ), ordered AS (
                 SELECT c.microcat_id, c.region_id, c.item_id,
