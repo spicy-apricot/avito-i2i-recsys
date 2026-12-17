@@ -36,30 +36,31 @@ class EvaluatorTest(unittest.TestCase):
                 INSERT INTO events SELECT 50, id, 'favorite', ?, 1, 1 FROM range(1,115) t(id)
             """, [cutoff - DAY_US])
             db.executemany("INSERT INTO events VALUES (?,?,?,?,?,?)", [
-                (1, 1, "view", cutoff - 1, 1, 1),
+                (1, 1, "view", cutoff, 1, 1),
                 (1, 4, "first_text_message", cutoff - 2, 1, 1),
                 (2, 1, "view", cutoff - 1, 1, 1),
-                # У первого покупателя три допустимые цели.
-                (1, 3, "first_text_message", cutoff, 1, 1),
+                (3, 1, "view", cutoff - DAY_US // 4, 1, 1),  # уже вне окна запросов
+                (1, 3, "first_text_message", cutoff, 1, 1),  # уже писал на момент среза
                 (1, 101, "first_text_message", cutoff + 1, 1, 1),
                 (1, 110, "first_text_message", cutoff + 2, 1, 1),
                 (1, 3, "first_text_message", cutoff + 3, 1, 1),
-                (1, 1, "first_text_message", cutoff, 1, 1),    # опора
-                (1, 4, "first_text_message", cutoff, 1, 1),    # прежний контакт
-                (1, 999, "first_text_message", cutoff, 1, 1),  # новое объявление
-                (1, 5, "first_text_message", cutoff + DAY_US, 1, 1),  # за окном
+                (1, 1, "first_text_message", cutoff + 4, 1, 1),    # опора
+                (1, 4, "first_text_message", cutoff + 4, 1, 1),    # прежний контакт
+                (1, 999, "first_text_message", cutoff + 4, 1, 1),  # новое объявление
+                (1, 5, "first_text_message", cutoff + DAY_US, 1, 1),  # конец окна
+                (1, 7, "first_text_message", cutoff + DAY_US + 1, 1, 1),  # за окном
             ])
             db.table("events").write_parquet(str(path / "history.parquet"))
             dataset = Dataset(db, path, cutoff_us=cutoff)
             targets = load_targets(dataset, path)
-            self.assertEqual(targets, {"v_1_1": {3, 101, 110}})
+            self.assertEqual(targets, {"v_1_1": {5, 101, 110}})
             report = Evaluator(dataset, targets).evaluate(ReverseOrder())
             self.assertEqual(report["requests"], 2)
             self.assertEqual(report["requests_with_targets"], 1)
             self.assertEqual(report["targets"], 3)
-            # 3 и 101 в сотне кандидатов. В десятке только 101 на втором месте.
-            expected_dcg = 1 / math.log2(3)
-            expected_ndcg = expected_dcg / (1 + expected_dcg + 0.5)
+            # 5 и 101 в сотне кандидатов. В десятке только 101 на третьем месте.
+            expected_dcg = 1 / math.log2(4)
+            expected_ndcg = expected_dcg / (1 + 1 / math.log2(3) + 0.5)
             self.assertAlmostEqual(report["ndcg10_positive"], expected_ndcg)
             self.assertAlmostEqual(report["recall100_positive"], 2 / 3)
             self.assertAlmostEqual(report["ndcg10_all"], expected_ndcg / 2)

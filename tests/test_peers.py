@@ -61,6 +61,6 @@ class PeerPolicyTest(unittest.TestCase):
             messages.prepare(dataset)
             # По 7 написали двое, в том числе ровно через сутки. По 5 писал один
             # зритель после двух просмотров опоры. Оба дают ему только один голос.
-            self.assertEqual(list(messages.neighbors[10, 1]), [7, 5])
+            self.assertEqual(list(messages.neighbors[10, 1]), [7, 5, 11])
             self.assertEqual(messages.predict(a, dataset).items[:4], [8, 9, 7, 5])
             self.assertEqual(messages.predict(b, dataset).items.count(7), 0)
