@@ -4,8 +4,8 @@ from collections import defaultdict
 DAY_US = 24 * 60 * 60 * 1_000_000
 
 
-def build_holdout(db, cutoff_us):
-    """Восстановить каталог и запросы из представления history (строго до среза)."""
+def build_catalog(db):
+    """Восстановить группу объявления по последнему событию в history."""
     db.execute("""
         CREATE TEMP TABLE catalog AS
         WITH last_seen AS (
@@ -16,6 +16,11 @@ def build_holdout(db, cutoff_us):
         SELECT item_id, last_event.microcat AS microcat_id, last_event.region AS region_id
         FROM last_seen WHERE last_event.region IS NOT NULL
     """)
+
+
+def build_holdout(db, cutoff_us):
+    """Восстановить каталог и запросы из представления history (строго до среза)."""
+    build_catalog(db)
     db.execute("""
         CREATE TEMP TABLE requests_extra AS
         SELECT 'v_' || h.user_id || '_' || h.item_id AS request_id,
