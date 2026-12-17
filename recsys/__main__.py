@@ -5,9 +5,8 @@ from tempfile import TemporaryDirectory
 
 import duckdb
 
-from .baseline import FavoritesThenPopular
 from .dataset import Dataset
-from .recent_views import FavoritesViewsPopular
+from .policies import POLICIES
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -33,12 +32,15 @@ def write_answers(dataset, policy, output_dir):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--views", action="store_true", help="Добавить недавние просмотры")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--policy", choices=POLICIES, default="baseline")
+    choice.add_argument("--views", dest="policy", action="store_const", const="views",
+                        help="Добавить недавние просмотры")
     args = parser.parse_args()
     work_dir = ROOT / "work"
     work_dir.mkdir(exist_ok=True)
-    policy = FavoritesViewsPopular() if args.views else FavoritesThenPopular()
-    output_dir = work_dir / "views" if args.views else ROOT
+    policy = POLICIES[args.policy]()
+    output_dir = ROOT if args.policy == "baseline" else work_dir / args.policy
     output_dir.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=work_dir) as directory:
         work = Path(directory)

@@ -6,11 +6,10 @@ from tempfile import TemporaryDirectory
 
 import duckdb
 
-from .baseline import FavoritesThenPopular
 from .dataset import Dataset
 from .holdout import DAY_US, load_targets
 from .policy import TOP_K
-from .recent_views import FavoritesViewsPopular
+from .policies import POLICIES
 
 
 DISCOUNTS = [1 / math.log2(rank + 1) for rank in range(1, TOP_K + 1)]
@@ -50,7 +49,9 @@ class Evaluator:
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--compare", action="store_true", help="Сравнить бейзлайн с недавними просмотрами")
+    choice = parser.add_mutually_exclusive_group()
+    choice.add_argument("--compare", action="store_true", help="Сравнить бейзлайн с недавними просмотрами")
+    choice.add_argument("--policies", nargs="+", choices=POLICIES, help="Сравнить выбранные политики")
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     work = root / "work"
@@ -61,12 +62,15 @@ def main():
         dataset = Dataset(db, root / "data", cutoff_us=-DAY_US)
         targets = load_targets(dataset, root / "data")
         evaluator = Evaluator(dataset, targets)
-        report = evaluator.evaluate(FavoritesThenPopular())
-        if args.compare:
+        if args.policies:
+            report = {name: evaluator.evaluate(POLICIES[name]()) for name in args.policies}
+        elif args.compare:
             report = {
-                "favorites_popular": report,
-                "favorites_views_popular": evaluator.evaluate(FavoritesViewsPopular()),
+                "favorites_popular": evaluator.evaluate(POLICIES["baseline"]()),
+                "favorites_views_popular": evaluator.evaluate(POLICIES["views"]()),
             }
+        else:
+            report = evaluator.evaluate(POLICIES["baseline"]())
     print(json.dumps(report, indent=2))
 
 
