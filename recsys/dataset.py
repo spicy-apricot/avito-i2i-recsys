@@ -21,6 +21,7 @@ class Request:
 class Dataset:
     def __init__(self, db: duckdb.DuckDBPyConnection, directory: Path, *, cutoff_us: int = 0):
         self.db = db
+        self.directory = directory
         self.cutoff_us = cutoff_us
         open_snapshot(db, directory, cutoff_us)
         if cutoff_us == 0:
