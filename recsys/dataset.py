@@ -5,7 +5,7 @@ from pathlib import Path
 
 import duckdb
 
-from .holdout import build_holdout_requests, open_snapshot
+from .holdout import HOUR_US, build_holdout_requests, open_snapshot
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,8 @@ class Request:
 
 
 class Dataset:
-    def __init__(self, db: duckdb.DuckDBPyConnection, directory: Path, *, cutoff_us: int = 0):
+    def __init__(self, db: duckdb.DuckDBPyConnection, directory: Path, *, cutoff_us: int = 0,
+                 request_window_us: int = 6 * HOUR_US):
         self.db = db
         self.directory = directory
         self.cutoff_us = cutoff_us
@@ -28,7 +29,7 @@ class Dataset:
             for name in ("requests", "requests_extra"):
                 db.read_parquet(str(directory / f"{name}.parquet")).create_view(name)
         else:
-            build_holdout_requests(db, cutoff_us)
+            build_holdout_requests(db, cutoff_us, request_window_us)
 
         # В каталоге 18,7 млн объявлений. В массиве один ID занимает 4 байта.
         self.group_items = {}

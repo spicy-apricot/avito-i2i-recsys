@@ -37,8 +37,8 @@ def build_catalog(db):
     """)
 
 
-def build_holdout_requests(db, cutoff_us):
-    """Восстановить запросы по просмотрам за последние шесть часов."""
+def build_holdout_requests(db, cutoff_us, window_us=6 * HOUR_US):
+    """Взять последний просмотр покупателя в группе за окно перед срезом."""
     db.execute("""
         CREATE TEMP TABLE requests_extra AS
         SELECT 'v_' || h.user_id || '_' || h.item_id AS request_id,
@@ -49,7 +49,7 @@ def build_holdout_requests(db, cutoff_us):
             PARTITION BY h.user_id, c.microcat_id, c.region_id
             ORDER BY h.event_time_offset_us DESC, h.item_id
         ) = 1
-    """, [cutoff_us - DAY_US // 4])
+    """, [cutoff_us - window_us])
     db.execute("CREATE TEMP VIEW requests AS SELECT * FROM requests_extra")
 
 
