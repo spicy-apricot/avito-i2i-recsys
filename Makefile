@@ -1,7 +1,9 @@
 PYTHON ?= python3.11
 ARCHIVE ?= $(HOME)/Downloads/public_dataset.zip
+START_HOUR ?= -24
+END_HOUR ?= $(START_HOUR)
 
-.PHONY: setup baseline evaluate compare views compare-peers peer-views peer-messages graph item-stats five-anchors
+.PHONY: setup baseline evaluate compare views compare-peers peer-views peer-messages graph item-stats five-anchors pointwise-data
 setup: .venv/bin/python
 	.venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
 	.venv/bin/python scripts/prepare.py "$(ARCHIVE)"
@@ -32,3 +34,6 @@ graph:
 
 item-stats:
 	.venv/bin/python -m recsys.item_stats
+
+pointwise-data:
+	.venv/bin/python -m recsys.pointwise --start-hour $(START_HOUR) --end-hour $(END_HOUR)
