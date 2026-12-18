@@ -1,7 +1,7 @@
 PYTHON ?= python3.11
 ARCHIVE ?= $(HOME)/Downloads/public_dataset.zip
 
-.PHONY: setup baseline evaluate compare views compare-peers peer-views peer-messages graph item-stats
+.PHONY: setup baseline evaluate compare views compare-peers peer-views peer-messages graph item-stats five-anchors
 setup: .venv/bin/python
 	.venv/bin/python -m pip install --disable-pip-version-check -r requirements.txt
 	.venv/bin/python scripts/prepare.py "$(ARCHIVE)"
@@ -24,7 +24,7 @@ views:
 compare-peers:
 	.venv/bin/python -m recsys.evaluate --policies views peer-views peer-messages
 
-peer-views peer-messages:
+peer-views peer-messages five-anchors:
 	.venv/bin/python -m recsys --policy $@
 
 graph:

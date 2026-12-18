@@ -74,9 +74,23 @@ def build_graph(data_dir: Path, output: Path, *, cutoff_hour: int = 0, anchors=N
     """Собрать один граф. Опоры — ID, Parquet с anchor_item_id или весь каталог."""
     with snapshot_database(data_dir, output, cutoff_hour) as (db, cutoff_us):
         _build_edges(db, anchors)
-        db.execute("CREATE TABLE snapshot AS SELECT ?::BIGINT AS cutoff_us", [cutoff_us])
+        db.execute("CREATE TABLE snapshot AS SELECT ?::BIGINT AS cutoff_us, ? AS full_graph",
+                   [cutoff_us, anchors is None])
         if isinstance(anchors, Path):
             db.execute("DROP VIEW anchors")
+
+
+def other_viewers_neighbors(edges, anchor_item_id, viewed_items):
+    """Ранжировать сохранённых соседей по числу общих зрителей кроме покупателя."""
+    seen_anchor = anchor_item_id in viewed_items
+    result = []
+    for item, votes in edges:
+        if seen_anchor and item in viewed_items:
+            votes -= 1
+        if votes > 0:
+            result.append((item, votes))
+    result.sort(key=lambda pair: (-pair[1], pair[0]))
+    return result
 
 
 def neighbors(db, anchor_item_id, viewed_items=()):
@@ -84,17 +98,8 @@ def neighbors(db, anchor_item_id, viewed_items=()):
     row = db.execute("SELECT neighbors FROM item_graph WHERE item_id = ?", [anchor_item_id]).fetchone()
     if row is None:
         return []
-    seen_anchor = anchor_item_id in viewed_items
-    result = []
-    for edge in row[0]:
-        item = edge["item_id"]
-        votes = edge["common_viewers"]
-        if seen_anchor and item in viewed_items:
-            votes -= 1
-        if votes > 0:
-            result.append((item, votes))
-    result.sort(key=lambda pair: (-pair[1], pair[0]))
-    return result
+    edges = ((edge["item_id"], edge["common_viewers"]) for edge in row[0])
+    return other_viewers_neighbors(edges, anchor_item_id, viewed_items)
 
 
 def main():
