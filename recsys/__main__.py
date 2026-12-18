@@ -36,10 +36,14 @@ def main():
     choice.add_argument("--policy", choices=POLICIES, default="baseline")
     choice.add_argument("--views", dest="policy", action="store_const", const="views",
                         help="Добавить недавние просмотры")
+    parser.add_argument("--model", type=Path, help="Путь к .cbm для политики catboost")
     args = parser.parse_args()
+    if args.model is not None and args.policy != "catboost":
+        parser.error("--model используется с --policy catboost")
     work_dir = ROOT / "work"
     work_dir.mkdir(exist_ok=True)
-    policy = POLICIES[args.policy]()
+    policy_class = POLICIES[args.policy]
+    policy = policy_class(model_path=args.model) if args.model is not None else policy_class()
     output_dir = ROOT if args.policy == "baseline" else work_dir / args.policy
     output_dir.mkdir(exist_ok=True)
     with TemporaryDirectory(dir=work_dir) as directory:

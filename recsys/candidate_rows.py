@@ -15,8 +15,8 @@ def candidate_items(dataset, policy, request):
             yield item, graph.best_position, graph.anchor_count
 
 
-def collect_candidates(dataset, policy, targets):
-    """Собрать таблицу candidate_rows на срезе. Политика уже подготовлена."""
+def collect_candidates(dataset, policy, targets=None):
+    """Собрать candidate_rows. Для выдачи опускаем targets и столбец label."""
     db = dataset.db
     db_path, = db.sql("""
         SELECT path FROM duckdb_databases() WHERE database_name = current_database()
@@ -28,38 +28,41 @@ def collect_candidates(dataset, policy, targets):
     # по одной строке на запрос и раскрываем списки, когда курсор уже исчерпан.
     with NamedTemporaryFile("w", dir=directory, suffix=".jsonl", encoding="utf-8") as file:
         for request, _ in dataset.requests():
-            goal = targets.get(request.request_id, ())
-            items, positions, counts, labels = [], [], [], []
+            items, positions, counts = [], [], []
             for item, best_position, anchor_count in candidate_items(dataset, policy, request):
                 items.append(item)
                 positions.append(best_position)
                 counts.append(anchor_count)
-                labels.append(int(item in goal))
-            file.write(json.dumps({
+            record = {
                 "request_id": request.request_id, "user_id": request.user_id,
                 "anchor_item_id": request.anchor_item_id, "items": items,
-                "positions": positions, "counts": counts, "labels": labels,
-            }, separators=(",", ":")) + "\n")
+                "positions": positions, "counts": counts,
+            }
             requests += 1
             candidate_count += len(items)
+            goal = targets.get(request.request_id, ()) if targets is not None else ()
             if goal:
-                hits = sum(labels)
+                record["labels"] = [int(item in goal) for item in items]
+                hits = sum(record["labels"])
                 positive_requests += 1
                 target_count += len(goal)
                 positive_rows += hits
                 recall_sum += hits / len(goal)
+            file.write(json.dumps(record, separators=(",", ":")) + "\n")
 
         file.flush()
-        db.execute("""
+        # У запросов без целей массив labels отсутствует: все их обучающие метки нулевые.
+        label_column = ", coalesce(unnest(labels), 0) AS label" if targets is not None else ""
+        db.execute(f"""
             CREATE OR REPLACE TEMP TABLE candidate_rows AS
             SELECT ?::BIGINT AS cutoff_us, request_id, user_id, anchor_item_id,
                    unnest(items) AS item_id, generate_subscripts(items, 1)::INTEGER AS candidate_position,
-                   unnest(positions) AS graph_best_position, unnest(counts) AS graph_anchor_count,
-                   unnest(labels) AS label
-            FROM read_ndjson(?, columns = {
+                   unnest(positions) AS graph_best_position, unnest(counts) AS graph_anchor_count
+                   {label_column}
+            FROM read_ndjson(?, columns = {{
                 request_id: 'VARCHAR', user_id: 'INTEGER', anchor_item_id: 'INTEGER',
                 items: 'INTEGER[]', positions: 'INTEGER[]', counts: 'INTEGER[]', labels: 'INTEGER[]'
-            })
+            }})
         """, [dataset.cutoff_us, file.name])
 
     return {
